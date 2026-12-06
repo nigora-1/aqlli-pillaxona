@@ -1,0 +1,64 @@
+name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Avtomatik testlar
+        run: python -m pytest -v
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Qisqa tajriba (3 kun) va dashboard
+        run: |
+          python experiments/run_all.py --quick --out natijalar
+          python experiments/build_site.py --results natijalar --out site
+          echo "$GITHUB_SHA" > site/version.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Nashr qilingan versiyani tekshirish
+        run: |
+          for i in $(seq 1 18); do
+            v=$(curl -fsS "${{ steps.deployment.outputs.page_url }}version.txt" || true)
+            if [ "$v" = "$GITHUB_SHA" ]; then echo "Versiya mos: $v"; exit 0; fi
+            sleep 10
+          done
+          echo "Nashr qilingan versiya mos kelmadi"; exit 1
