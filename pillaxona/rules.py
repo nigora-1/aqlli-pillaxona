@@ -21,7 +21,7 @@ def classify(day: float, t: float, h: float, co2: float) -> tuple[int, list[str]
         level = max(level, lvl)
         why.append(text)
 
-    if t < t_min or t > t_max:
+    if t < t_min :
         dev = (t_min - t) if t < t_min else (t - t_max)
         bump(DANGER if dev > T_TOLERANCE else WARN,
              f"harorat {t:.1f} °C (me'yor {t_min:g}–{t_max:g})")
